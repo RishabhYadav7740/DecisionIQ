@@ -1,5 +1,4 @@
 from functools import lru_cache
-from io import StringIO
 
 import joblib
 import numpy as np
@@ -108,13 +107,13 @@ def forecast(frame, horizon=4, artifact=None):
 
 @lru_cache(maxsize=8)
 def sample_forecast(series, horizon):
-    return forecast(pd.read_json(StringIO(series), dtype={"date": str, "revenue": float}), horizon)
+    return forecast(pd.DataFrame(series, columns=["date", "revenue"]), horizon)
 
 
 def run_forecast(frame, horizon=4, cache=False):
     if cache:
         sales = frame.groupby("date", as_index=False).revenue.sum()
-        return sample_forecast(sales.to_json(orient="records", double_precision=12), horizon)
+        return sample_forecast(tuple(sales.itertuples(index=False, name=None)), horizon)
     return forecast(frame, horizon)
 
 

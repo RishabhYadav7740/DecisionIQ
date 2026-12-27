@@ -9,7 +9,7 @@ from openpyxl import Workbook
 from app.core import settings
 from app.datasets import sample
 from app.main import app
-from app.ml import anomalies, features, forecast
+from app.ml import anomalies, features, forecast, run_forecast
 
 client = TestClient(app)
 
@@ -64,6 +64,7 @@ def test_forecast_keeps_selection_independent_of_holdout():
     frame = sample()
     result = forecast(frame)
     assert len(result["comparison"]) == 3
+    assert run_forecast(frame, cache=True)["comparison"] == result["comparison"]
     assert result["model"] == min(result["comparison"], key=lambda row: row["validation_mae"])["model"]
     assert result["future"][0]["date"] > result["last_date"]
     boundary = result["evaluation"][0]["date"]
