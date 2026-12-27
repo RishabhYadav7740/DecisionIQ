@@ -15,6 +15,6 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 4 * 1024 * 1024
 MAX_ROWS = 10_000

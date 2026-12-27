@@ -5,7 +5,7 @@ import random
 from datetime import date, timedelta
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1] / "backend"
 RNG = random.Random(44)
 PRODUCTS = [
     ("Studio Headphones", "Electronics", 149), ("Pocket Speaker", "Electronics", 69),

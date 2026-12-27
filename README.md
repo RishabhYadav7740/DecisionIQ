@@ -40,7 +40,7 @@ flowchart LR
 | `frontend/` | App Router, authenticated workspace, demo and charts |
 | `backend/app/` | API, data quality, analytics, ML, RAG and agent |
 | `backend/tests/` | Pytest regression suite |
-| `datasets/`, `sample_documents/` | Reproducible synthetic assets |
+| `backend/datasets/`, `backend/sample_documents/` | Reproducible synthetic assets |
 | `supabase/migrations/` | Schema, RLS and vector RPCs |
 | `scripts/` | Windows commands and model reproducibility |
 | `docs/` | Architecture, API, ML, testing and interview material |
