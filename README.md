@@ -86,7 +86,7 @@ Weekly forecasts use lag and rolling features from earlier weeks and calendar se
 
 ## Deployment and portfolio
 
-- GitHub repository — pending account access and push.
+- [GitHub repository](https://github.com/RishabhYadav7740/DecisionIQ)
 - Vercel frontend — pending deployment.
 - Render API — pending deployment.
 - [Deployment and verification guide](docs/deployment.md)

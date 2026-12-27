@@ -10,7 +10,7 @@
 | Supabase and Gemini integration | Implemented; live account, email, vector and two-user isolation checks need project credentials |
 | Local QA | 16 backend tests passed; frontend lint, TypeScript and production build passed |
 | Screenshots and portfolio documentation | Complete |
-| GitHub | Local Git initialized; remote publication in progress |
+| GitHub | Public DecisionIQ repository created; local source committed |
 | Render and Vercel | Deployment configuration and runbook prepared; hosting access pending |
 
 See [testing results](docs/testing.md), [deployment steps](docs/deployment.md) and [model metrics](docs/sample-model-evaluation.json).
