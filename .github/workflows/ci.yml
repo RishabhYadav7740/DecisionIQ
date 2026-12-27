@@ -31,5 +31,23 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm --dir frontend install --frozen-lockfile
       - run: pnpm --dir frontend lint
-      - run: pnpm --dir frontend typecheck
       - run: pnpm --dir frontend build
+  notebooks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: pip install -r backend/requirements-notebooks.txt
+      - run: python -m ipykernel install --user --name decisioniq
+      - run: python scripts/run_notebooks.py
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decisioniq-notebook-results
+          path: |
+            notebooks/*.ipynb
+            docs/sample-model-evaluation.json

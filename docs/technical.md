@@ -1,61 +1,19 @@
-# Technical guide
+# Technical notes
 
-## Project explanation
+## Data flow
 
-DecisionIQ turns a retail transaction spreadsheet into a reviewable decision brief. It standardizes the input first, keeping a record of missing data, suspicious negatives and approved cleaning. The dashboard combines descriptive analytics and machine learning. The assistant and agent combine verified aggregates and selected document excerpts. A decision owner reviews the recommendations.
+Data Studio parses sales files with Pandas, checks mapping and types, and returns standard-shaped JSON to the browser. Date and revenue are required. It can remove exact duplicates and invalid required rows when approved. IQR checks identify records to review without removing them. The selected rows and filters are sent with every API request.
 
-## System and database
+Revenue sums reported sales. Net profit uses the mapped value or revenue less product costs and operating expenses if both are present. Profit margin uses revenue of records with known profit. Order count uses distinct order IDs. Growth compares the last two consecutive months in the selected range, and date filters can produce partial months. Regional results require a region field.
 
-Next.js handles routes, Supabase session cookies and visualizations. FastAPI verifies the request token with Supabase Auth. It sends the user token to the Supabase Data API and uses Postgres RLS for every private operation.
+## Models
 
-| Table | Main columns and relationships |
-| --- | --- |
-| diq_datasets | Owner, name, standardized rows as JSONB, quality counts and creation date |
-| diq_documents | Owner, title, chunk count and creation date |
-| diq_chunks | Document ID and owner composite foreign key, source position and page, text, 768-dimensional vector |
-| diq_conversations | Owner, title and bounded message list |
-| diq_reports | Owner, title, Markdown and creation date |
+Weekly forecasting uses prior observations, lag features, rolling averages, and calendar seasonality. The selected model minimizes validation MAE over earlier expanding-window folds. Testing uses the later period at four-week rolling origins. The backend refits the selected method for the requested forecast. It projects from the last complete week and explains when history is insufficient. Isolation Forest refits on the selected transactions and ranks scores; the review text highlights a numerical feature far from its median.
 
-Each owner references Supabase Auth. Document deletion cascades to chunks. The ingestion RPC inserts metadata and vectors in one transaction. The match function uses cosine similarity and the caller's access rights. Exact vector search is appropriate for this project's limited document sizes. See [Supabase vector functions](https://supabase.com/docs/guides/ai/vector-columns?database-method=dashboard&queryGroups=database-method).
+## Retrieval and reports
 
-## REST API
+LangChain divides extracted text into overlapping passages. Scikit-learn's hashing vectorizer embeds them into one normalized sparse space. Dot product equals cosine similarity for these vectors. The highest matching excerpts retain document name, page and passage number. Search vectors are computed from the active request corpus, so removing a document removes it from future searches.
 
-Open Swagger at the backend's `/docs`. Private routes require a Supabase access token.
+Gemini receives selected calculations and relevant allowed excerpts, not the full sales table. Uploaded text is supplied as untrusted evidence. Calculated evidence is presented as real tables separately, even when Gemini is down.
 
-| Method and path | Behavior |
-| --- | --- |
-| GET /health | Process health and demo configuration |
-| POST /api/preview | Multipart CSV/XLSX preview and suggested mapping |
-| POST /api/demo/clean | Demo cleaning and downloadable CSV |
-| GET /api/demo/{overview,forecast,anomalies,data,documents} | Credential-free sample read paths |
-| POST /api/demo/{agent,search} | Sample agent and document retrieval |
-| GET, POST /api/datasets | List datasets or save a validated upload |
-| DELETE /api/datasets/{id} | Delete an owned dataset |
-| GET /api/datasets/{id}/{overview,forecast,anomalies,data} | Filtered analysis or cleaned CSV |
-| POST /api/datasets/{id}/agent | Stream workflow statuses and final answer as NDJSON |
-| GET, POST /api/documents | List or index a document |
-| DELETE /api/documents/{id} | Delete a document and its vectors |
-| POST /api/search | Search the caller's vector index |
-| GET, POST /api/{conversations,reports} | List and save workspace records |
-| GET, DELETE /api/{conversations,reports}/{id} | Open or delete an owned record |
-| PUT /api/conversations/{id} | Replace the bounded messages in an owned conversation |
-
-Analytics endpoints accept optional inclusive date bounds and product/category filters. Forecast horizon accepts 1–12 weeks. Uploads accept up to 4 MB, up to 10,000 dataset rows and up to 40 columns. Rate limits are per IP within the backend process. Database and model credentials are read from environment variables, and backend failure logging excludes request bodies and user content.
-
-## Machine learning
-
-Random Forest aggregates transaction revenue into complete Sunday-ending weekly periods. The model uses lag values at 1, 2, 4 and 8 weeks, four- and eight-week rolling means, a four-week standard deviation, and sine/cosine calendar terms. Missing weeks split the time series. For evaluation, the final portion is a chronological holdout. Recursive predictions feed model outputs into later lags exactly as in future forecasting. The baseline holds the final pre-holdout actual value constant. Afterwards the forecast estimator refits on all usable weeks. Optional Joblib artifacts contain the estimator and its input metadata and stay local. Load only trusted artifacts.
-
-Isolation Forest operates on the filtered transaction rows. It uses varying values from revenue, expenses, profit, cost and quantity where available. Median imputation covers missing optional values. The configured 2% contamination is an investigation threshold. The score reports distance relative to that threshold. It does not indicate probability or confidence of fraud. No fraud labels are present in the synthetic data.
-
-Metrics are computed in the source currency. Expense analysis uses only explicitly mapped operating expenses. Net profit uses explicit profit, or derives profit when both cost and expenses are available. Profit margin uses revenue on rows with available profit. Monthly growth requires consecutive month buckets and a positive prior month. Date filters can create partial boundary months, so treat growth as a comparison of the selected data. Order counts use distinct identifiers. Inventory uses the latest available snapshot per product.
-
-## Retrieval and generation
-
-PDF pages, DOCX paragraphs and tables, and UTF-8 TXT are extracted on the server. The LangChain recursive splitter uses up to 1,000 characters per excerpt, with 150 characters of overlap. Gemini produces embeddings for private documents and queries. Postgres searches only the caller's chunks and returns a bounded set of excerpts. The client can expand citations to inspect the source. The demo uses local keyword retrieval for seeded documents.
-
-Gemini receives the question, a bounded history, calculated metrics and selected excerpts. It does not receive complete source datasets. The prompt treats uploaded text and business labels as data. The renderer suppresses generated responses containing digits and appends verified numeric results server-side. Separate citations are generated by retrieval. A fallback answer uses deterministic evidence when generation is unavailable. There is no code generation or execution tool.
-
-## LangGraph agent
-
-The graph first classifies the task with topic rules and runs the analysis node. It conditionally calls forecast, anomaly and knowledge nodes, then composes the report or assistant answer. Reports execute the available tools across the selected scope. The graph has a recursion limit and no cycles. Status messages expose completed business operations. Async streaming delivers node updates followed by the final Markdown and citations. The workflow can recommend actions and cannot invoke external transactions. [LangGraph Graph API](https://docs.langchain.com/oss/python/langgraph/graph-api)
+A single bounded LangGraph workflow plans the chosen tools, always summarizes the data, and conditionally forecasts, checks anomalies or retrieves documents. It composes a cited Markdown report from actual outputs. The deterministic what-if calculator scales product costs proportionally with revenue and changes operating expenses independently.

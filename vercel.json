@@ -8,7 +8,7 @@
     },
     "frontend": {
       "root": "frontend",
-      "framework": "nextjs"
+      "framework": "vite"
     }
   },
   "rewrites": [

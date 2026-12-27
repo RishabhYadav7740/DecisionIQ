@@ -14,3 +14,7 @@ __pycache__/
 *.pem
 *.key
 /frontend/next-env.d.ts
+
+frontend/dist/
+.ipynb_checkpoints/
+models/*.joblib

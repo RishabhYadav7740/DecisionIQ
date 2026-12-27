@@ -41,7 +41,7 @@ async def upload_bytes(file: UploadFile, extensions: set[str]):
         raise HTTPException(415, f"Allowed formats: {', '.join(sorted(extensions))}.")
     data = await file.read(MAX_BYTES + 1)
     if not data or len(data) > MAX_BYTES:
-        raise HTTPException(413 if data else 422, "Choose a nonempty file up to 4 MB.")
+        raise HTTPException(413 if data else 422, "Choose a nonempty file up to 2 MB.")
     return data, extension
 
 

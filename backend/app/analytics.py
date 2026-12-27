@@ -4,11 +4,11 @@ from fastapi import HTTPException
 from .datasets import records
 
 
-def filtered(frame, start=None, end=None, category=None, product=None):
+def filtered(frame, start=None, end=None, category=None, product=None, region=None):
     if start and end and start > end:
         raise HTTPException(422, "Start date must be on or before end date.")
     selected = frame
-    for field, value in (("category", category), ("product", product)):
+    for field, value in (("category", category), ("product", product), ("region", region)):
         if value and field in selected:
             selected = selected[selected[field] == value]
     if start:

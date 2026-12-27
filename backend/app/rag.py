@@ -1,6 +1,5 @@
 import io
-import re
-from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 from zipfile import BadZipFile
 
@@ -8,20 +7,21 @@ from docx import Document
 from fastapi import HTTPException
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
+from sklearn.feature_extraction.text import HashingVectorizer
 
-from .ai import embed
 from .core import ROOT
 from .datasets import guard_zip
 
-SPLITTER = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
-STOP = set("what why when how where the this their are from can and for with my i a of in to do is should".split())
+SPLITTER = RecursiveCharacterTextSplitter(chunk_size=850, chunk_overlap=120)
+EMBEDDING = HashingVectorizer(n_features=2 ** 16, ngram_range=(1, 2),
+                              stop_words="english", alternate_sign=False, norm="l2")
 
 
 def extract(data, extension):
     try:
         if extension == "pdf":
             pdf = PdfReader(io.BytesIO(data))
-            if pdf.is_encrypted or len(pdf.pages) > 60:
+            if pdf.is_encrypted or len(pdf.pages) > 30:
                 raise ValueError("Encrypted or too many pages")
             sections = [(page.extract_text() or "", i) for i, page in enumerate(pdf.pages, 1)]
         elif extension == "docx":
@@ -31,48 +31,37 @@ def extract(data, extension):
             sections = [("\n".join([*(p.text for p in doc.paragraphs), *tables]), None)]
         else:
             sections = [(data.decode("utf-8-sig"), None)]
-    except (Exception,) as error:
-        if isinstance(error, HTTPException):
-            raise
-        raise HTTPException(422, "Could not extract text. Use an unlocked, readable PDF (up to 60 pages), DOCX or UTF-8 TXT.") from None
-    if sum(len(content) for content, _ in sections) > 100_000:
-        raise HTTPException(413, "This document exceeds 100,000 extracted characters.")
+    except (ValueError, OSError, BadZipFile, UnicodeError):
+        raise HTTPException(422, "Provide a readable TXT, DOCX or unlocked PDF with at most 30 pages.") from None
+    except Exception:
+        raise HTTPException(422, "Could not extract text from this document.") from None
     chunks = [{"content": chunk, "page": page} for content, page in sections
               for chunk in SPLITTER.split_text(content.replace("\x00", "")) if chunk.strip()]
-    if not chunks or len(chunks) > 140:
-        raise HTTPException(422, "Provide a document with usable text and at most 140 excerpts. Scanned PDFs need OCR first.")
+    if not chunks:
+        raise HTTPException(422, "No text was found. Scanned PDFs require OCR first.")
+    if len(chunks) > 60:
+        raise HTTPException(413, "This document exceeds the 60-passage limit.")
     return chunks
 
 
-def ingest(user, name, chunks):
-    vectors = []
-    for index in range(0, len(chunks), 32):
-        vectors.extend(embed([chunk["content"] for chunk in chunks[index:index + 32]]))
-    return user.rest("POST", "rpc/diq_ingest_document",
-                     json={"document_name": name, "parts": [{**chunk, "embedding": vector}
-                                                           for chunk, vector in zip(chunks, vectors)]})
+def document(filename, chunks):
+    return {"name": Path(filename.replace("\\", "/")).name[:120],
+            "chunks": [{**chunk, "position": i} for i, chunk in enumerate(chunks, 1)]}
 
 
-def words(value):
-    return Counter(word for word in re.findall(r"[a-z]{3,}", value.lower()) if word not in STOP)
+@lru_cache(maxsize=1)
+def samples():
+    return [document(path.name, extract(path.read_bytes(), "txt"))
+            for path in sorted((ROOT / "sample_documents").glob("*.txt"))]
 
 
-def demo_documents():
-    return sorted((ROOT / "sample_documents").glob("*.txt"))
-
-
-def retrieve(query, user=None):
-    if user:
-        if not user.list("diq_documents", "id"):
-            return []
-        return user.rest("POST", "rpc/diq_match_documents",
-                         json={"query_embedding": embed([query])[0], "minimum_similarity": .45, "match_limit": 4})
-    tokens = words(query)
-    candidates = []
-    for path in demo_documents():
-        for index, content in enumerate(SPLITTER.split_text(path.read_text(encoding="utf-8")), 1):
-            terms = words(content)
-            relevance = sum(min(count, terms[word]) for word, count in tokens.items())
-            if relevance:
-                candidates.append((relevance, {"name": path.name, "page": None, "position": index, "content": content}))
-    return [citation for _, citation in sorted(candidates, key=lambda item: -item[0])[:3]]
+def retrieve(query, documents, include_samples=True):
+    corpus = [*samples(), *documents] if include_samples else documents
+    sources = [{"name": item["name"], **chunk} for item in corpus for chunk in item["chunks"]]
+    if not sources:
+        return []
+    matrix = EMBEDDING.transform([source["content"] for source in sources])
+    matches = (matrix @ EMBEDDING.transform([query]).T).toarray().ravel()
+    ranked = sorted(range(len(matches)), key=lambda index: -matches[index])
+    return [{**sources[i], "similarity": round(float(matches[i]), 3)}
+            for i in ranked[:4] if matches[i] >= .07]

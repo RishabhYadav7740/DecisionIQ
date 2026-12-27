@@ -1,7 +1,8 @@
-# DecisionIQ progress
+# DecisionIQ V2 progress
 
-- Simplified the public project to four pages covering sample sales, charts, data cleaning, and forecasting.
-- Replaced the account pages and old workspace with a redirect to the dashboard.
-- Removed the assistant from the dashboard and disabled conversational requests at its API entry points.
-- The public dashboard uses the bundled sample. Uploaded files are processed for a cleaned download.
-- The [dashboard](https://decisioniq-sigma.vercel.app/demo) and [API](https://decisioniq-sigma.vercel.app/docs) are hosted on Vercel Hobby.
+- Preserved the prior deployment on the main branch. The redesign uses `decisioniq-v2`.
+- Migrated the frontend to Vite, React and JavaScript/JSX; retired legacy auth and storage dependencies.
+- Completed seven dashboard pages, active dataset propagation, model comparison, text retrieval, single-agent reporting and what-if analysis.
+- Tested five notebooks and saved generated model artifacts locally.
+- Verified the redesigned flows locally. See [testing notes](docs/testing.md).
+- Gemini billing remains off. Both the previous and newly approved projects denied free API generation, so the app displays the provider error and offers a separate calculated-evidence view.

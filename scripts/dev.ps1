@@ -30,8 +30,7 @@ try {
             python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
         }
         "web" {
-            if (-not $env:NEXT_PUBLIC_API_URL) { $env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:8000" }
-            pnpm --dir frontend dev --hostname 127.0.0.1
+            pnpm --dir frontend dev
         }
         "test" {
             Push-Location backend
@@ -41,7 +40,6 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "Frontend lint failed." }
             pnpm --dir frontend typecheck
             if ($LASTEXITCODE -ne 0) { throw "Frontend typecheck failed." }
-            if (-not $env:NEXT_PUBLIC_API_URL) { $env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:8000" }
             pnpm --dir frontend build
         }
     }

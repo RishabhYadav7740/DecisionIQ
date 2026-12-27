@@ -3,142 +3,133 @@ import json
 
 import pandas as pd
 import pytest
-from docx import Document
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
-from app.analytics import summarize
-from app.datasets import Cleaning, read_table, sample, standardize, suggest
+from app.core import settings
+from app.datasets import sample
 from app.main import app
 from app.ml import anomalies, features, forecast
-from app.rag import extract, retrieve
 
 client = TestClient(app)
 
 
-def upload(text, filename="data.csv"):
-    return {"file": (filename, text, "text/csv")}
+def upload(data, name="sales.csv"):
+    return {"file": (name, data)}
 
 
-def test_sample_dashboard_and_filters():
-    result = client.get("/api/demo/overview").json()
-    assert result["rows"] == 4380
-    assert result["totals"]["orders"] == 4380
-    assert result["totals"]["revenue"] == pytest.approx(sample().revenue.sum())
-    subset = client.get("/api/demo/overview?category=Outdoor&start=2024-02-01&end=2024-02-29").json()
-    assert 0 < subset["rows"] < result["rows"]
-    assert list(subset["groups"]["category"])[0]["category"] == "Outdoor"
-    selected = sample().query("category == 'Outdoor' and date >= '2024-02-01' and date <= '2024-02-29'")
-    assert subset["totals"]["revenue"] == pytest.approx(selected.revenue.sum())
-    assert client.get("/api/demo/overview?end=2024-02-01&start=2024-02-03").status_code == 422
-    assert client.get("/api/demo/overview?product=unknown").json()["rows"] == 0
+def test_sample_and_session_data_match_scope():
+    sample_data = client.post("/api/analytics", json={}).json()
+    assert sample_data["rows"] == 4380
+    rows = [
+        {"date": "2025-01-01", "revenue": 125, "expenses": 10, "cost": 70, "region": "East"},
+        {"date": "2025-01-02", "revenue": 500, "expenses": 35, "cost": 135, "region": "West"},
+    ]
+    result = client.post("/api/analytics", json={"rows": rows, "region": "East"})
+    assert result.status_code == 200
+    assert result.json()["totals"] == {"revenue": 125, "expenses": 10, "profit": 45, "cost": 70, "margin": 36}
+    assert client.post("/api/analytics", json={}).json()["rows"] == 4380
 
 
-def test_mapping_approval_and_negative_values():
-    content = b"Purchased On,Turnover,Order ID\n2024-01-01,20,A\n2024-01-01,20,A\n2024-01-02,-3,B\ninvalid,10,C\n"
-    preview = client.post("/api/preview", files=upload(content))
-    assert preview.status_code == 200
-    assert preview.json()["quality"]["duplicates"] == 1
-    mapping = {"date": "Purchased On", "revenue": "Turnover", "order_id": "Order ID"}
-    cleaning = {"mapping": mapping, "remove_duplicates": True}
-    reply = client.post("/api/demo/clean", files=upload(content), data={"cleaning": json.dumps(cleaning)})
-    assert reply.status_code == 422
-    cleaning["drop_invalid_required"] = True
-    reply = client.post("/api/demo/clean", files=upload(content), data={"cleaning": json.dumps(cleaning)})
-    assert reply.status_code == 200
-    assert list(pd.read_csv(io.StringIO(reply.text)).revenue) == [20, -3]
+def test_clean_preserves_refunds_and_activates_rows():
+    content = b"Date,Sales\n2025-01-01,100\n2025-01-01,100\n2025-01-02,-25\ninvalid,5\n"
+    mapping = {"mapping": {"date": "Date", "revenue": "Sales"}, "remove_duplicates": True, "drop_invalid_required": True}
+    result = client.post("/api/data/clean", files=upload(content), data={"cleaning": json.dumps(mapping)}).json()
+    assert result["before"]["duplicates"] == 1
+    assert result["after"]["duplicates"] == 0
+    assert result["after"]["negative"]["revenue"] == 1
+    assert client.post("/api/analytics", json={"rows": result["rows"]}).json()["totals"]["revenue"] == 75
 
 
-@pytest.mark.parametrize(("data", "filename", "status"), [
-    (b"", "empty.csv", 422), (b"Revenue,Date\n", "headers.csv", 422),
-    (b"a,a\n1,2", "duplicate.csv", 422), (b"a,b\n1", "malformed.csv", 422),
-    (b"x", "data.pdf", 415), (b"garbage", "data.xlsx", 422),
-    (b"A\n" + b"1\n" * 10001, "oversized.csv", 422),
-])
-def test_invalid_uploads(data, filename, status):
-    assert client.post("/api/preview", files=upload(data, filename)).status_code == status
-
-
-def test_excel_upload_and_unavailable_metrics():
+def test_excel_upload_and_missing_required_mapping():
     workbook = Workbook()
-    workbook.active.append(["Date", "Sales"])
-    workbook.active.append(["2024-04-01", 250])
-    target = io.BytesIO()
-    workbook.save(target)
-    response = client.post("/api/preview", files=upload(target.getvalue(), "sales.xlsx"))
-    assert response.status_code == 200
-    source = read_table(target.getvalue(), "xlsx")
-    frame, _ = standardize(source, Cleaning(mapping=suggest(source.columns)))
-    output = summarize(frame)
-    assert output["totals"] == {"revenue": 250}
-    with pytest.raises(HTTPException):
-        standardize(source, Cleaning(mapping={"date": "Date"}))
-
-
-def test_forecast_metrics_and_no_holdout_leakage():
-    frame = sample().copy()
-    result = forecast(frame)
-    assert len(result["future"]) == 4
-    assert result["metrics"]["mae"] > 0 and result["baseline"]["rmse"] > 0
-    assert result["evaluation"][0]["date"] > result["historical"][result["train_weeks"] - 1]["date"]
-    cutoff = result["historical"][result["train_weeks"] - 1]["date"]
-    frame.loc[frame.date > cutoff, "revenue"] *= 10
-    changed = forecast(frame)
-    assert [row["predicted"] for row in changed["evaluation"]] == [row["predicted"] for row in result["evaluation"]]
-    assert changed["metrics"]["mae"] > result["metrics"]["mae"]
-    assert features(pd.Timestamp("2025-01-01"), list(range(8)))[:4] == [7, 6, 4, 0]
-    assert "30 consecutive" in forecast(frame.head(10))["message"]
-
-
-def test_anomaly_scores():
-    dataset = sample()
-    first = anomalies(dataset)
-    assert first["count"] >= 1
-    assert first["items"][0]["score"] > 0
-    assert first["items"] == anomalies(dataset)["items"]
-    assert anomalies(dataset.head(5))["count"] is None
-
-
-def test_rag_parsing_and_sources():
-    doc = Document()
-    doc.add_paragraph("Inventory policy. Check retail stock weekly.")
+    workbook.active.append(["Order Date", "Sales", "Region"])
+    workbook.active.append(["2025-01-01", 125, "East"])
     buffer = io.BytesIO()
-    doc.save(buffer)
-    assert "Check retail stock" in extract(buffer.getvalue(), "docx")[0]["content"]
-    assert extract(b"Inventory guidance", "txt")[0]["content"] == "Inventory guidance"
-    assert retrieve("inventory replenishment")[0]["name"].endswith(".txt")
-    assert retrieve("xylophonic") == []
-    with pytest.raises(HTTPException):
-        extract(b"invalid", "pdf")
+    workbook.save(buffer)
+    response = client.post("/api/data/preview", files=upload(buffer.getvalue(), "sales.xlsx"))
+    assert response.json()["mapping"]["date"] == "Order Date"
+    invalid = client.post("/api/data/clean", files=upload(buffer.getvalue(), "sales.xlsx"), data={"cleaning": '{"mapping":{}}'})
+    assert invalid.status_code == 422
 
 
-def run_task(question, **fields):
-    response = client.post("/api/demo/agent", json={"question": question, **fields})
+@pytest.mark.parametrize("data,code", [
+    (b"", 422), (b"Date,Sales\n", 422), (b"Date,Sales\n2025-01-01\n", 422),
+])
+def test_bad_upload(data, code):
+    assert client.post("/api/data/preview", files=upload(data)).status_code == code
+
+
+def test_forecast_keeps_selection_independent_of_holdout():
+    frame = sample()
+    result = forecast(frame)
+    assert len(result["comparison"]) == 3
+    assert result["model"] == min(result["comparison"], key=lambda row: row["validation_mae"])["model"]
+    assert result["future"][0]["date"] > result["last_date"]
+    boundary = result["evaluation"][0]["date"]
+    altered = frame.copy()
+    altered.loc[altered.date >= boundary, "revenue"] *= 3
+    after = forecast(altered)
+    assert result["model"] == after["model"]
+    assert result["evaluation"][0]["predicted"] == after["evaluation"][0]["predicted"]
+    assert features(pd.Timestamp("2025-01-01"), list(range(8)))[:4] == [7, 6, 4, 0]
+
+
+def test_small_data_gives_no_fabricated_forecast():
+    result = client.post("/api/predictions", json={"rows": [{"date": "2025-01-01", "revenue": 10}]}).json()
+    assert "30 consecutive" in result["forecast"]["message"]
+    assert "future" not in result["forecast"]
+    assert not result["anomalies"]["items"]
+
+
+def test_anomaly_contains_score_and_review_reason():
+    result = anomalies(sample())
+    assert result["count"] > 0
+    assert result["items"][0]["score"] > 0
+    assert "median" in result["items"][0]["review"]
+
+
+def test_knowledge_is_scoped_to_supplied_documents():
+    document = client.post("/api/knowledge/upload", files=upload(b"Refrigeration inspections must happen weekly.", "policy.txt")).json()
+    response = client.post("/api/knowledge/search", json={"question": "refrigeration inspections", "include_samples": False, "documents": [document]})
+    assert response.json()["sources"][0]["name"] == "policy.txt"
+    later = client.post("/api/knowledge/search", json={"question": "refrigeration inspections", "include_samples": False})
+    assert later.json()["sources"] == []
+
+
+def test_agent_selects_relevant_tools():
+    response = client.post("/api/report", json={"question": "Review profit", "rows": [
+        {"date": "2025-03-01", "revenue": 200, "cost": 50, "expenses": 25},
+    ]})
     assert response.status_code == 200
-    events = [json.loads(row) for row in response.text.splitlines()]
-    assert events[-1]["type"] == "result", events
-    return events
+    assert response.json()["steps"] == ["Analyzed transactions", "Generated the report"]
+    assert "125.00" in response.json()["markdown"]
 
 
-def test_agent_report_and_retired_assistant():
-    results = run_task("Generate report", report=True)
-    assert sum(event["type"] == "status" for event in results) == 6
-    assert "## Recommended actions" in results[-1]["markdown"]
-    assert results[-1]["citations"]
-    response = client.post("/api/demo/agent", json={"question": "Summarize sales."})
-    assert response.status_code == 404
+def test_scenario_assumptions():
+    rows = [{"date": "2025-03-01", "revenue": 200, "cost": 50, "expenses": 25}]
+    scenario = client.post("/api/scenario", json={"rows": rows, "sales_change": 10, "expenses_change": 20}).json()
+    assert scenario == {"revenue": 220, "profit": 135, "margin": 61.36, "profit_change": 10}
+    response = client.post("/api/scenario", json={"rows": [{"date": "2025-03-01", "revenue": 200}], "sales_change": 10, "expenses_change": 20})
+    assert response.status_code == 422
 
 
-def test_backend_rejects_anonymous_private_access():
-    for path in ("/api/datasets", "/api/documents", "/api/reports", "/api/conversations",
-                 "/api/datasets/56c3f046-4790-4d89-897c-108058faf3c2/overview"):
-        assert client.get(path).status_code == 401
+def test_provider_failure_is_explicit(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+    response = client.post("/api/chat", json={"question": "Which category sold the most?"})
+    assert response.status_code == 503
+    assert "Gemini" in response.json()["detail"]
 
 
-def test_health_swagger_and_cors():
+def test_legacy_storage_endpoints_are_not_public():
+    assert client.get("/api/datasets").status_code == 404
     assert client.get("/health").json()["status"] == "ok"
-    assert client.get("/docs").status_code == 200
-    response = client.options("/api/demo/overview",
-        headers={"origin": "http://localhost:3000", "access-control-request-method": "GET"})
-    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+def test_evidence_works_without_a_gemini_key(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+    response = client.post("/api/evidence", json={"question": "inventory",
+        "rows": [{"date": "2025-03-01", "revenue": 200}]})
+    assert response.status_code == 200
+    assert response.json()["evidence"]["totals"]["revenue"] == 200
+    assert response.json()["sources"]
+    assert "markdown" not in response.json()

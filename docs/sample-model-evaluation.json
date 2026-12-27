@@ -1,29 +1,29 @@
 {
-  "dataset": "synthetic_retail.csv",
-  "transactions": 4380,
-  "forecast": {
-    "metrics": {
-      "mae": 4729.93,
-      "rmse": 5488.52,
-      "r2": -2.0082
+  "model": "Random forest",
+  "comparison": [
+    {
+      "model": "Last-value baseline",
+      "validation_mae": 6075.15,
+      "mae": 4322.49,
+      "rmse": 5265.87,
+      "r2": -1.7691
     },
-    "baseline": {
-      "mae": 2457.75,
-      "rmse": 3164.58,
-      "r2": -0.0001
+    {
+      "model": "Linear regression",
+      "validation_mae": 4760.11,
+      "mae": 2312.82,
+      "rmse": 2885.47,
+      "r2": 0.1686
     },
-    "train_weeks": 84,
-    "test_weeks": 20,
-    "forecast_total": 81946.4
-  },
-  "anomalies": {
-    "count": 88,
-    "features": [
-      "revenue",
-      "expenses",
-      "profit",
-      "quantity",
-      "cost"
-    ]
-  }
+    {
+      "model": "Random forest",
+      "validation_mae": 4752.85,
+      "mae": 2586.03,
+      "rmse": 3757.07,
+      "r2": -0.4096
+    }
+  ],
+  "train_weeks": 84,
+  "test_weeks": 20,
+  "evaluation_horizon": 4
 }
