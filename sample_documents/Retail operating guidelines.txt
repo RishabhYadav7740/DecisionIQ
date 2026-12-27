@@ -1,0 +1,10 @@
+DecisionIQ synthetic retail operating guidelines
+
+Inventory and replenishment
+Review products with low inventory each week and compare demand against supplier lead times. Use the most recent recorded inventory snapshot for each product. Confirm stock counts before placing a replenishment order. Consider safety stock for products with volatile demand.
+
+Returns and discounts
+Negative revenue can represent a legitimate refund. Check the order identifier and returns ledger before cleaning or correcting transaction values. Compare discount periods by product and category, controlling for differences in sales mix where practical.
+
+Anomaly handling
+Investigate unusually large transactions against invoices, bulk orders and data entry records. A statistical flag is an investigation starting point. Record the verified explanation before escalating.

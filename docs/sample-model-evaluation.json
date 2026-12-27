@@ -1,0 +1,29 @@
+{
+  "dataset": "synthetic_retail.csv",
+  "transactions": 4380,
+  "forecast": {
+    "metrics": {
+      "mae": 4729.93,
+      "rmse": 5488.52,
+      "r2": -2.0082
+    },
+    "baseline": {
+      "mae": 2457.75,
+      "rmse": 3164.58,
+      "r2": -0.0001
+    },
+    "train_weeks": 84,
+    "test_weeks": 20,
+    "forecast_total": 81946.4
+  },
+  "anomalies": {
+    "count": 88,
+    "features": [
+      "revenue",
+      "expenses",
+      "profit",
+      "quantity",
+      "cost"
+    ]
+  }
+}

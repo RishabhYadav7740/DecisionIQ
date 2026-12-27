@@ -1,0 +1,10 @@
+DecisionIQ synthetic profitability review playbook
+
+Profit analysis
+Break down changes by product, category, discount band, operating expenses and cost of goods. Investigate changes in selling price, volume and mix separately. A simultaneous change in expenses and profit does not prove that expenses caused the change.
+
+Forecasting and planning
+Use the weekly forecast as one input to the next purchasing review. Compare the model against a simple baseline and prioritize scenarios if model error is large. Review known promotions and holidays with the sales team before committing to targets.
+
+Business review cadence
+Assign an owner to each approved action. Review revenue, contribution and stock cover weekly. Claims about the effect of an action should be supported by an experiment or a defensible comparison.
