@@ -87,12 +87,12 @@ Weekly forecasts use lag and rolling features from earlier weeks and calendar se
 ## Deployment and portfolio
 
 - [GitHub repository](https://github.com/RishabhYadav7740/DecisionIQ)
-- Vercel frontend — pending deployment.
-- Render API — pending deployment.
+- [Live DecisionIQ demo on Vercel Hobby](https://decisioniq-sigma.vercel.app/demo)
+- [Live FastAPI documentation](https://decisioniq-sigma.vercel.app/docs)
 - [Deployment and verification guide](docs/deployment.md)
 - [30 technical interview questions and resume summary](docs/interview.md)
 - [Project progress](PROGRESS.md)
 
 ## Limitations and future work
 
-Demo document retrieval uses keyword matching and the assistant uses deterministic dataset evidence. Private semantic retrieval and Gemini generation require their configured services. Forecasts need at least 30 consecutive complete weekly observations. Anomaly scores flag unusual observations for review. Revenue and expenses use the dataset's currency. The data shows associations and cannot establish causation. PDFs require extractable text. Render free instances can sleep between requests. Future improvements include rolling-origin cross-validation, prediction intervals, dimension-aware expense types and OCR for supported documents.
+Demo document retrieval uses keyword matching and the assistant uses deterministic dataset evidence. Private semantic retrieval and Gemini generation require their configured services. Forecasts need at least 30 consecutive complete weekly observations. Anomaly scores flag unusual observations for review. Revenue and expenses use the dataset's currency. The data shows associations and cannot establish causation. PDFs require extractable text. The hosted demo uses Vercel Hobby for both services. The repository includes an alternative Render configuration. Future improvements include rolling-origin cross-validation, prediction intervals, dimension-aware expense types and OCR for supported documents.

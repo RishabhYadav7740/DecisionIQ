@@ -11,6 +11,6 @@
 | Local QA | 16 backend tests passed; frontend lint, TypeScript and production build passed |
 | Screenshots and portfolio documentation | Complete |
 | GitHub | Public repository pushed and verified; hosted CI passed |
-| Render and Vercel | Vercel repository access needs GitHub email verification; Render GitHub authorization remains disabled |
+| Production deployment | Frontend and FastAPI deployed together on [Vercel Hobby](https://decisioniq-sigma.vercel.app/demo) from GitHub. Public dashboard, reports, health and callback settings verified. |
 
 See [testing results](docs/testing.md), [deployment steps](docs/deployment.md) and [model metrics](docs/sample-model-evaluation.json).

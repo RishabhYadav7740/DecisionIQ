@@ -34,4 +34,8 @@ ESLint, TypeScript checking and the Next.js production build passed locally and 
 
 The free Supabase project accepted the schema and the [rollback-only two-user test](../supabase/tests/rls.sql). The owning identity retrieved its vector, the second identity saw none of the private records, and the document delete cascaded to its chunk. Supabase Auth health returned HTTP 200. An anonymous dataset request returned HTTP 401.
 
-The dedicated Gemini key returned HTTP 403 for both generation and embeddings. AI Studio showed “Free tier unavailable” for the selected project. No billing was enabled. The demo was verified with deterministic evidence and local sample search. Registration and password recovery email delivery, Gemini-powered document indexing, and production browser checks remain pending. Follow the [cloud verification checklist](deployment.md).
+The dedicated Gemini key returned HTTP 403 for both generation and embeddings. AI Studio showed “Free tier unavailable” for the selected project. No billing was enabled. The demo was verified with deterministic evidence and local sample search. Registration and password recovery email delivery and Gemini-powered document indexing remain pending. Follow the [cloud verification checklist](deployment.md).
+
+## Vercel Hobby production verification
+
+The [production demo](https://decisioniq-sigma.vercel.app/demo) rendered KPIs, forecasts and anomaly results for 4,380 synthetic rows. The Decision Center generated a cited report in the browser and its Markdown download completed. An anonymous visit to the protected workspace redirected to login. The API health route and OpenAPI schema loaded, and the private datasets endpoint returned HTTP 401 without a session. Production login and recovery callback URLs were added to Supabase and the four loopback entries were retained.
