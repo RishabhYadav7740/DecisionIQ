@@ -32,4 +32,6 @@ ESLint, TypeScript checking and the Next.js production build passed locally and 
 
 ## Cloud verification
 
-The demo exercises deterministic answers, local sample document retrieval and the LangGraph agent. Registration delivery, password recovery email, real Gemini requests, semantic pgvector retrieval and two-account isolation require a configured Supabase project and Gemini key. Deployment checks require Render and Vercel access. Follow the [cloud verification checklist](deployment.md).
+The free Supabase project accepted the schema and the [rollback-only two-user test](../supabase/tests/rls.sql). The owning identity retrieved its vector, the second identity saw none of the private records, and the document delete cascaded to its chunk. Supabase Auth health returned HTTP 200. An anonymous dataset request returned HTTP 401.
+
+The dedicated Gemini key returned HTTP 403 for both generation and embeddings. AI Studio showed “Free tier unavailable” for the selected project. No billing was enabled. The demo was verified with deterministic evidence and local sample search. Registration and password recovery email delivery, Gemini-powered document indexing, and production browser checks remain pending. Follow the [cloud verification checklist](deployment.md).

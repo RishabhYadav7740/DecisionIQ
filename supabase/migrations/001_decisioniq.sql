@@ -25,10 +25,10 @@ create table public.diq_chunks (
     owner uuid not null default auth.uid(),
     content text not null check (char_length(content) between 1 and 1200),
     page integer,
-    position integer not null,
+    "position" integer not null,
     embedding extensions.vector(768) not null,
     foreign key (document_id, owner) references public.diq_documents(id, owner) on delete cascade,
-    unique (document_id, position)
+    unique (document_id, "position")
 );
 
 create table public.diq_conversations (
@@ -74,7 +74,7 @@ declare document public.diq_documents%rowtype;
 begin
     insert into public.diq_documents (name, chunk_count)
     values (document_name, jsonb_array_length(parts)) returning * into document;
-    insert into public.diq_chunks (document_id, content, page, position, embedding)
+    insert into public.diq_chunks (document_id, content, page, "position", embedding)
     select document.id, item->>'content', (item->>'page')::integer, ordinality::integer,
            (item->'embedding')::text::extensions.vector
     from jsonb_array_elements(parts) with ordinality as entries(item, ordinality);
@@ -84,10 +84,10 @@ $$;
 
 create function public.diq_match_documents(query_embedding extensions.vector(768),
     minimum_similarity real, match_limit integer)
-returns table(name text, content text, page integer, position integer, similarity double precision)
+returns table(name text, content text, page integer, "position" integer, similarity double precision)
 language sql stable security invoker set search_path = public, extensions
 as $$
-    select d.name, c.content, c.page, c.position, 1 - (c.embedding <=> query_embedding)
+    select d.name, c.content, c.page, c."position", 1 - (c.embedding <=> query_embedding)
     from public.diq_chunks c join public.diq_documents d on d.id = c.document_id
     where 1 - (c.embedding <=> query_embedding) >= greatest(0, least(1, minimum_similarity))
     order by c.embedding <=> query_embedding
