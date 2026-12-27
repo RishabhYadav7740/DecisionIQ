@@ -2,17 +2,15 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import Markdown from "react-markdown";
-import { ArrowRight, BookOpen, CheckCircle2, Download, FileText, LogOut, Plus, Search, Send, Sparkles, Trash2, UploadCloud } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Download, FileText, LogOut, Search, Sparkles, Trash2, UploadCloud } from "lucide-react";
 import { json, request, runAgent, useResource, type AgentResult, type Citation } from "@/lib/api";
 import { download } from "@/lib/utils";
 import { browserAuth } from "@/lib/supabase";
 import { DataTable, Empty, ErrorBox, errorText, Loading, Panel, type Item } from "./shared";
 import { Button } from "./ui/button";
-import type { WorkspaceProps } from "./workspace";
+import type { WorkspaceProps as DashboardFilters } from "./workspace";
+type WorkspaceProps = DashboardFilters & { demo: boolean; path: string | null; base: string; notify: (message: string) => void };
 
-type Entry = { role: "user" | "assistant"; content: string; citations?: Citation[] };
-type Thread = Item & { messages: Entry[] };
-const prompts = ["How is my business performing?", "Which products are underperforming?", "What could sales be next month?", "What do the inventory guidelines say?"];
 
 function Sources({ citations }: { citations: Citation[] }) {
   if (!citations.length) return null;
@@ -25,70 +23,6 @@ function sourcesText(citations: Citation[]) {
 }
 function MarkdownContent({ text }: { text: string }) { return <div className="markdown"><Markdown>{text}</Markdown></div>; }
 
-export function AssistantPage(props: WorkspaceProps) {
-  const initial = () => {
-    if (!props.demo || typeof window === "undefined") return [];
-    try { return JSON.parse(sessionStorage.getItem("diq-demo-thread") ?? "[]") as Entry[]; } catch { return []; }
-  };
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [restored, setRestored] = useState(false);
-  const [threadId, setThreadId] = useState("");
-  const [question, setQuestion] = useState("");
-  const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const threads = useResource<Item[]>(props.demo ? null : "/conversations");
-  function remember(messages: Entry[]) {
-    setEntries(messages); setRestored(true);
-    if (props.demo) sessionStorage.setItem("diq-demo-thread", JSON.stringify(messages));
-  }
-  async function ask(text: string) {
-    if (!text.trim() || !props.path || busy) return;
-    const current = (restored ? entries : initial()).slice(-38);
-    const messages: Entry[] = [...current, { role: "user", content: text.trim() }];
-    setBusy(true); setQuestion(""); setError(""); remember(messages); setStatus("Preparing evidence");
-    try {
-      const answer = await runAgent(props.path + "/agent", { question: text.trim(),
-        history: current.slice(-12).map(({ role, content }) => ({ role, content: content.slice(0, 9000) })),
-        ...Object.fromEntries(Object.entries(props.filters).filter(([, value]) => value)) }, setStatus);
-      const next: Entry[] = [...messages, { role: "assistant", content: answer.markdown, citations: answer.citations }];
-      remember(next);
-      if (!props.demo) {
-        const payload = { name: next.find(entry => entry.role === "user")?.content.slice(0, 100) ?? "Conversation",
-          messages: next.map(entry => ({ role: entry.role, content: (entry.content + sourcesText(entry.citations ?? [])).slice(0, 9000) })) };
-        const item = await json<Item>(threadId ? "/conversations/" + threadId : "/conversations", payload, threadId ? "PUT" : "POST");
-        setThreadId(item.id); threads.refresh();
-      }
-    } catch (err) { setError(errorText(err)); }
-    finally { setBusy(false); setStatus(""); }
-  }
-  async function load(id: string) {
-    if (busy) return;
-    if (!id) { remember([]); setThreadId(""); setError(""); return; }
-    setBusy(true); setError("");
-    try { const thread = await json<Thread>("/conversations/" + id); setThreadId(id); remember(thread.messages); }
-    catch (err) { setError(errorText(err)); }
-    finally { setBusy(false); }
-  }
-  return <div className="page-stack">
-    {props.demo && <div className="info-strip">Demo answers use calculated evidence and the bundled documents. Account mode supports Gemini when a backend API key is configured.</div>}
-    <Panel title="Conversation" action={<div className="inline-actions">
-      {props.demo && !restored && <Button variant="outline" size="small" onClick={() => remember(initial())}>Restore demo chat</Button>}
-      {!props.demo && <select aria-label="Saved conversation" value={threadId} disabled={busy} onChange={event => load(event.target.value)}><option value="">New conversation</option>{threads.data?.map(thread => <option value={thread.id} key={thread.id}>{thread.name}</option>)}</select>}
-      <Button variant="outline" size="small" disabled={busy} onClick={() => load("")}><Plus size={15} /> New</Button></div>}>
-      <ErrorBox message={error || threads.error} />
-      <div className="chat-thread" aria-label="Conversation messages">
-        {entries.length ? entries.map((entry, index) => <article className={"chat-message " + entry.role} key={index}>
-          {entry.role === "assistant" && <div className="message-icon"><Sparkles size={16} /></div>}
-          <div>{entry.role === "assistant" ? <><strong>DecisionIQ</strong><MarkdownContent text={entry.content} /><Sources citations={entry.citations ?? []} /></> : <p>{entry.content}</p>}</div>
-        </article>) : <div className="chat-empty"><div className="feature-icon"><Sparkles size={24} /></div><strong>What would you like to know?</strong><div className="suggestion-grid">{prompts.map(prompt => <button disabled={busy || !props.path} key={prompt} onClick={() => ask(prompt)}>{prompt}<ArrowRight size={14} /></button>)}</div></div>}
-        {status && <div className="working" role="status"><span className="spinner" />{status}</div>}
-      </div>
-      <form className="chat-form" onSubmit={event => { event.preventDefault(); void ask(question); }}><input type="text" aria-label="Ask a business question" placeholder="Ask about your business…" value={question} onChange={event => setQuestion(event.target.value)} maxLength={1600} />
-        <Button type="submit" size="icon" aria-label="Send question" disabled={busy || !question.trim() || !props.path}><Send size={17} /></Button></form>
-    </Panel>
-  </div>;
-}
 type DocumentItem = Item & { chunk_count: number };
 export function KnowledgePage(props: WorkspaceProps) {
   const root = props.demo ? "/demo" : "";
@@ -203,7 +137,7 @@ export function SettingsPage(props: WorkspaceProps & { email: string; dark: bool
       </Panel>
       <Panel title="Appearance" subtitle="Choose a theme for this browser"><div className="theme-choice"><Button variant={props.dark ? "outline" : "primary"} aria-pressed={!props.dark} onClick={() => props.setTheme(false)}>Light</Button><Button variant={props.dark ? "primary" : "outline"} aria-pressed={props.dark} onClick={() => props.setTheme(true)}>Dark</Button></div></Panel>
     </div>
-    <Panel title="Workspace resources"><div className="resource-links"><Link href={props.base + "/data"}>Manage datasets <ArrowRight size={15} /></Link><Link href={props.base + "/knowledge"}>Manage knowledge base <ArrowRight size={15} /></Link><Link href={props.base + "/assistant"}>Open conversations <ArrowRight size={15} /></Link></div></Panel>
+    <Panel title="Workspace resources"><div className="resource-links"><Link href={props.base + "/data"}>Manage datasets <ArrowRight size={15} /></Link><Link href={props.base + "/knowledge"}>Manage knowledge base <ArrowRight size={15} /></Link></div></Panel>
     {props.demo ? <Panel title="Demo conversation"><Button variant="outline" onClick={() => { sessionStorage.removeItem("diq-demo-thread"); props.notify("Demo history cleared."); }}>Clear demo history</Button></Panel> :
       ([["conversations", conversations.data], ["reports", reports.data]] as const).map(([kind, list]) => <Panel title={kind === "reports" ? "Saved reports" : "Saved conversations"} key={kind}>
         {list?.length ? list.map(item => <div className="item-row" key={item.id}><div><strong>{item.name}</strong></div>{confirm === item.id ? <><Button variant="danger" size="small" disabled={busy} onClick={() => remove(kind, item.id)}>Delete</Button><Button variant="ghost" size="small" onClick={() => setConfirm("")}>Cancel</Button></> : <Button variant="ghost" size="icon" aria-label={"Delete " + item.name} onClick={() => setConfirm(item.id)}><Trash2 size={16} /></Button>}</div>) : <div className="table-empty">No saved items.</div>}

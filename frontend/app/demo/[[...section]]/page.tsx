@@ -5,5 +5,5 @@ export default async function Page({ params }: { params: Promise<{ section?: str
   const { section = [] } = await params;
   const current = (section[0] ?? "overview") as Section;
   if (section.length > 1 || !Object.hasOwn(sections, current)) notFound();
-  return <Workspace section={current} demo={true} />;
+  return <Workspace section={current} />;
 }

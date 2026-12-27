@@ -24,7 +24,7 @@ function FilterBar({ data, props, children }: { data?: Overview; props: Workspac
   const { filters, setFilters } = props;
   const options = data?.options;
   return <div className="filter-bar">
-    <div className="dataset-indicator"><span className="dataset-dot" />{props.demo ? "Retail Business Dataset" : props.datasets.find(item => item.id === props.dataset)?.name ?? "Active dataset"}</div>
+    <div className="dataset-indicator"><span className="dataset-dot" />Retail sample dataset</div>
     <div className="filters">
       <label className="date-filter" title="Start date"><CalendarDays size={15} /><input aria-label="Start date" type="date" value={filters.start} min={options?.min} max={filters.end || options?.max} onChange={event => setFilters({ ...filters, start: event.target.value })} /></label>
       <label className="date-filter" title="End date"><input aria-label="End date" type="date" value={filters.end} min={filters.start || options?.min} max={options?.max} onChange={event => setFilters({ ...filters, end: event.target.value })} /></label>
@@ -106,10 +106,10 @@ function ForecastChart({ rows, evaluation = false }: { rows: Row[]; evaluation?:
 }
 export function AnalyticsPage(props: WorkspaceProps & { detailed: boolean }) {
   const query = filtersQuery(props.filters);
-  const overview = useResource<Overview>(props.path ? props.path + "/overview" + query : null);
-  const options = useResource<Overview>(props.path ? props.path + "/overview" : null);
-  const predictions = useResource<Forecast>(props.path && !props.detailed ? props.path + "/forecast" + query : null);
-  const alerts = useResource<Anomalies>(props.path && !props.detailed ? props.path + "/anomalies" + query : null);
+  const overview = useResource<Overview>("/demo/overview" + query);
+  const options = useResource<Overview>("/demo/overview");
+  const predictions = useResource<Forecast>(!props.detailed ? "/demo/forecast" + query : null);
+  const alerts = useResource<Anomalies>(!props.detailed ? "/demo/anomalies" + query : null);
   const data = overview.data;
   const month = data?.monthly ?? [];
   const products = data?.groups.product ?? [];
@@ -122,7 +122,7 @@ export function AnalyticsPage(props: WorkspaceProps & { detailed: boolean }) {
     {overview.loading && <Loading />}
     {data && !data.rows && <Empty title="No matching transactions" text="Adjust the date, category or product filters to see results." />}
     {!!data?.rows && <>
-      <KPI values={{ ...data.totals, predicted: predictions.data?.forecast_total, anomalies: alerts.data?.count ?? undefined }} demo={props.demo} />
+      <KPI values={{ ...data.totals, predicted: predictions.data?.forecast_total, anomalies: alerts.data?.count ?? undefined }} demo />
       <div className="analytics-grid">
         <Trend rows={month} profit={data.totals.profit !== undefined} />
         {data.groups.category && <Category rows={data.groups.category} />}
@@ -131,12 +131,12 @@ export function AnalyticsPage(props: WorkspaceProps & { detailed: boolean }) {
         {!!products.length && <Panel title="Top-performing products" subtitle="Ranked by total revenue"><div className="product-list">{products.slice(0, 5).map((row, i) => <div className="product-row" key={row.product}><span className="product-rank">{i + 1}</span><div><strong>{row.product}</strong><div className="product-track"><i style={{ width: Math.max(0, Math.min(100, Number(row.revenue) / Math.max(1, Number(products[0].revenue)) * 100)) + "%" }} /></div></div><b>{number(row.revenue)}</b></div>)}</div></Panel>}
         {data.totals.expenses !== undefined && <Bars rows={month} keys={["revenue", "expenses"]} x="month" title="Revenue vs. expenses" subtitle="Monthly revenue and operating expenses" />}
         <Bars rows={data.distribution} keys={["rows"]} x="band" title="Sales distribution" subtitle="Transaction counts grouped by revenue range" />
-        {!props.detailed && <Panel title="Forecast preview" subtitle="Weekly sales estimate" action={<Link href={props.base + "/predictions"} className="text-link panel-link">View forecast <ArrowRight size={14} /></Link>}>
+        {!props.detailed && <Panel title="Forecast preview" subtitle="Weekly sales estimate" action={<Link href="/demo/predictions" className="text-link panel-link">View forecast <ArrowRight size={14} /></Link>}>
           {predictions.loading ? <Loading /> : predictions.error ? <ErrorBox message={predictions.error} retry={predictions.refresh} /> :
             future.length ? <ForecastChart rows={preview} /> : <div className="table-empty">{predictions.data?.message ?? "Forecast is unavailable."}</div>}
         </Panel>}
       </div>
-      {!props.detailed && <Panel title="Recent business alerts" subtitle="Unusual transactions in the current selection" action={<Link href={props.base + "/predictions"} className="text-link panel-link">Review anomalies <ArrowRight size={14} /></Link>}>
+      {!props.detailed && <Panel title="Recent business alerts" subtitle="Unusual transactions in the current selection" action={<Link href="/demo/predictions" className="text-link panel-link">Review anomalies <ArrowRight size={14} /></Link>}>
         <ErrorBox message={alerts.error} retry={alerts.refresh} />{alerts.loading ? <Loading /> : alerts.data?.items.length ?
           <div className="alert-list">{[...alerts.data.items].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 4).map((row, index) => <div key={index}><span className="kpi-icon amber"><AlertTriangle size={16} /></span><div><strong>{row.product ?? row.order_id ?? "Unusual transaction"}</strong><small>{row.date} · review source record</small></div><strong>{number(row.revenue)}</strong></div>)}</div> :
           <div className="table-empty">{alerts.data?.message ?? "No unusual transactions to display."}</div>}
@@ -153,9 +153,9 @@ export function AnalyticsPage(props: WorkspaceProps & { detailed: boolean }) {
 
 export function ForecastPage(props: WorkspaceProps) {
   const [horizon, setHorizon] = useState("4");
-  const options = useResource<Overview>(props.path ? props.path + "/overview" : null);
-  const forecast = useResource<Forecast>(props.path ? props.path + "/forecast" + filtersQuery(props.filters, { horizon }) : null);
-  const unusual = useResource<Anomalies>(props.path ? props.path + "/anomalies" + filtersQuery(props.filters) : null);
+  const options = useResource<Overview>("/demo/overview");
+  const forecast = useResource<Forecast>("/demo/forecast" + filtersQuery(props.filters, { horizon }));
+  const unusual = useResource<Anomalies>("/demo/anomalies" + filtersQuery(props.filters));
   const result = forecast.data;
   const recent = result?.historical?.slice(-28) ?? [];
   const future = [...recent.slice(0, -1), ...(recent.length ? [{ ...recent.at(-1), predicted: recent.at(-1)?.actual }] : []), ...(result?.future ?? [])];

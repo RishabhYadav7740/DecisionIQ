@@ -121,14 +121,13 @@ def run_task(question, **fields):
     return events
 
 
-def test_agent_report_and_follow_up():
+def test_agent_report_and_retired_assistant():
     results = run_task("Generate report", report=True)
     assert sum(event["type"] == "status" for event in results) == 6
     assert "## Recommended actions" in results[-1]["markdown"]
     assert results[-1]["citations"]
-    results = run_task("What about that?", history=[{"role": "user", "content": "What are the inventory guidelines?"}])
-    assert results[-1]["citations"]
-    assert any("Knowledge base" in event.get("message", "") for event in results)
+    response = client.post("/api/demo/agent", json={"question": "Summarize sales."})
+    assert response.status_code == 404
 
 
 def test_backend_rejects_anonymous_private_access():

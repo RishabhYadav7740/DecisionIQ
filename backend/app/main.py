@@ -309,11 +309,15 @@ def execute(frame, task, user=None):
 
 @app.post("/api/demo/agent", dependencies=[Depends(demo_only)])
 def demo_agent(task: Task):
+    if not task.report:
+        raise HTTPException(404, "Not found.")
     return execute(sample(), task)
 
 
 @app.post("/api/datasets/{dataset}/agent")
 def private_agent(dataset: UUID, task: Task, user: CurrentUser):
+    if not task.report:
+        raise HTTPException(404, "Not found.")
     return execute(table(user, dataset), task, user)
 
 
