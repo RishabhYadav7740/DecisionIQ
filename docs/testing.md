@@ -18,7 +18,7 @@ The baseline performed better on this holdout. Use the forecast to demonstrate t
 
 ## Frontend checks
 
-ESLint, TypeScript checking and the Next.js production build passed.
+ESLint, TypeScript checking and the Next.js production build passed locally and in [GitHub Actions](https://github.com/RishabhYadav7740/DecisionIQ/actions/runs/52075343701).
 
 ## Browser checks
 

@@ -13,3 +13,4 @@ __pycache__/
 *.log
 *.pem
 *.key
+/frontend/next-env.d.ts
