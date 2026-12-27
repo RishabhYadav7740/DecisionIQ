@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
   "services": {
     "backend": {
       "root": "backend",
@@ -40,20 +41,6 @@
       "source": "/openapi.json",
       "destination": {
         "service": "backend"
-      }
-    },
-    {
-      "source": "/demo",
-      "destination": {
-        "service": "frontend",
-        "path": "/"
-      }
-    },
-    {
-      "source": "/demo/(.*)",
-      "destination": {
-        "service": "frontend",
-        "path": "/"
       }
     },
     {
